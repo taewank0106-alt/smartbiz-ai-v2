@@ -1,0 +1,374 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SmartBiz AI 2.0</title>
+  <style>
+    :root { --ink:#172033; --muted:#667085; --line:#e6e9ef; --brand:#3659d9; --bg:#f5f7fb; --green:#087443; --red:#b42318; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:var(--bg); color:var(--ink); }
+    .wrap { max-width:1080px; margin:0 auto; padding:24px 16px 56px; }
+    header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:22px; }
+    h1 { font-size:26px; margin:0; } h2 { font-size:19px; margin:0 0 14px; } h3 { font-size:16px; margin:0 0 10px; }
+    p { color:var(--muted); line-height:1.55; }
+    .sub { margin:5px 0 0; font-size:14px; }
+    .card { background:white; border:1px solid var(--line); border-radius:16px; padding:20px; margin:14px 0; box-shadow:0 2px 8px #17203308; }
+    .grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+    .stat { background:white; border:1px solid var(--line); border-radius:14px; padding:16px; }
+    .stat small { color:var(--muted); display:block; margin-bottom:7px; }
+    .stat strong { font-size:23px; }
+    label { display:block; font-size:13px; font-weight:650; margin:10px 0 6px; }
+    input, select { width:100%; border:1px solid #d0d5dd; border-radius:9px; padding:11px 12px; font:inherit; background:white; }
+    button { border:0; border-radius:9px; padding:11px 15px; font:inherit; font-weight:650; cursor:pointer; background:var(--brand); color:white; }
+    button.secondary { background:#eef2ff; color:#2946b8; }
+    button.danger { background:#fff0ef; color:var(--red); }
+    button:disabled { opacity:.55; cursor:not-allowed; }
+    .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+    .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .row > * { flex:1; }
+    .hidden { display:none !important; }
+    .msg { padding:11px 13px; border-radius:9px; background:#eef4ff; color:#2444a5; margin:12px 0; font-size:14px; white-space:pre-wrap; }
+    .msg.error { background:#fff1f0; color:var(--red); }
+    .msg.success { background:#ecfdf3; color:var(--green); }
+    .muted { color:var(--muted); font-size:13px; }
+    .table-wrap { overflow-x:auto; }
+    table { width:100%; border-collapse:collapse; font-size:14px; min-width:560px; }
+    th,td { text-align:left; padding:11px 9px; border-bottom:1px solid var(--line); }
+    th { color:var(--muted); font-weight:650; }
+    .pill { display:inline-block; border-radius:99px; padding:4px 9px; background:#fff3df; color:#935d00; font-size:12px; }
+    .topnote { background:#fff8e8; border:1px solid #f2dfb5; padding:13px 15px; border-radius:12px; font-size:13px; line-height:1.55; }
+    footer { text-align:center; color:var(--muted); font-size:12px; padding:18px; }
+    @media(max-width:720px) { .grid,.stats { grid-template-columns:1fr 1fr; } header { align-items:flex-start; flex-direction:column; } h1 { font-size:23px; } }
+    @media(max-width:460px) { .grid,.stats { grid-template-columns:1fr; } .card { padding:16px; } }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>SmartBiz AI <span style="color:#3659d9">2.0</span></h1>
+      <p class="sub">회원별 상품·판매 관리 웹앱</p>
+    </div>
+    <div id="userBar" class="row hidden" style="max-width:440px">
+      <span id="userEmail" class="muted"></span>
+      <button id="logoutBtn" class="secondary" type="button">로그아웃</button>
+    </div>
+  </header>
+
+  <section class="card" id="setupCard">
+    <h2>① Supabase 연결 설정</h2>
+    <p class="muted">Supabase 프로젝트의 Project URL과 Publishable key를 입력해 주세요. 이 설정은 현재 브라우저에만 저장됩니다.</p>
+    <div class="grid">
+      <div><label for="projectUrl">Project URL</label><input id="projectUrl" placeholder="https://xxxx.supabase.co" autocomplete="url"></div>
+      <div><label for="publishableKey">Publishable key</label><input id="publishableKey" placeholder="sb_publishable_..." autocomplete="off"></div>
+    </div>
+    <div class="actions"><button id="connectBtn" type="button">연결하기</button></div>
+    <div id="setupMsg" class="msg">아래 안내 파일의 SQL을 먼저 실행한 뒤 연결해 주세요.</div>
+    <p class="muted">주의: 여기에 입력하는 키는 Publishable key만 사용합니다. Secret key 또는 service_role 키는 절대 입력하지 마세요.</p>
+  </section>
+
+  <section class="card hidden" id="authCard">
+    <h2>② 회원가입 / 로그인</h2>
+    <div class="grid">
+      <div>
+        <h3>회원가입</h3>
+        <label for="signupEmail">이메일</label><input id="signupEmail" type="email" placeholder="you@example.com" autocomplete="email">
+        <label for="signupPassword">비밀번호 (8자 이상 권장)</label><input id="signupPassword" type="password" minlength="8" autocomplete="new-password">
+        <div class="actions"><button id="signupBtn" type="button">회원가입</button></div>
+      </div>
+      <div>
+        <h3>로그인</h3>
+        <label for="loginEmail">이메일</label><input id="loginEmail" type="email" placeholder="you@example.com" autocomplete="email">
+        <label for="loginPassword">비밀번호</label><input id="loginPassword" type="password" autocomplete="current-password">
+        <div class="actions"><button id="loginBtn" type="button">로그인</button></div>
+      </div>
+    </div>
+    <div id="authMsg" class="msg">Supabase 연결 후 회원가입하거나 로그인하세요.</div>
+  </section>
+
+  <main id="appArea" class="hidden">
+    <div class="stats">
+      <div class="stat"><small>누적 매출</small><strong id="totalRevenue">0원</strong></div>
+      <div class="stat"><small>판매 수량</small><strong id="totalQuantity">0개</strong></div>
+      <div class="stat"><small>등록 상품</small><strong id="productCount">0개</strong></div>
+      <div class="stat"><small>재고 부족</small><strong id="lowStockCount">0개</strong></div>
+    </div>
+
+    <section class="card">
+      <h2>③ 상품 등록</h2>
+      <div class="grid">
+        <div><label for="productName">상품명</label><input id="productName" maxlength="80" placeholder="예: 기본 티셔츠"></div>
+        <div><label for="productPrice">판매 가격 (원)</label><input id="productPrice" type="number" min="0" step="1" placeholder="15000"></div>
+        <div><label for="productStock">현재 재고</label><input id="productStock" type="number" min="0" step="1" placeholder="50"></div>
+        <div><label for="productThreshold">재고 부족 기준</label><input id="productThreshold" type="number" min="0" step="1" value="5"></div>
+      </div>
+      <div class="actions"><button id="addProductBtn" type="button">상품 저장</button></div>
+      <div id="productMsg" class="msg hidden"></div>
+    </section>
+
+    <section class="card">
+      <h2>④ 판매 등록</h2>
+      <div class="grid">
+        <div><label for="saleProduct">상품 선택</label><select id="saleProduct"><option value="">상품을 먼저 등록하세요</option></select></div>
+        <div><label for="saleQuantity">판매 수량</label><input id="saleQuantity" type="number" min="1" step="1" value="1"></div>
+        <div><label for="saleDate">판매 날짜</label><input id="saleDate" type="date"></div>
+      </div>
+      <div class="actions"><button id="addSaleBtn" type="button">판매 기록 저장</button></div>
+      <div id="saleMsg" class="msg hidden"></div>
+      <p class="muted">판매 등록 시 데이터베이스가 재고를 확인하고 자동 차감합니다. 재고보다 많은 수량은 저장되지 않습니다.</p>
+    </section>
+
+    <section class="card">
+      <h2>⑤ 내 상품 목록</h2>
+      <p class="muted">상품의 가격·재고를 수정하거나 상품을 삭제할 수 있습니다. 판매 기록이 있는 상품은 삭제가 제한됩니다.</p>
+      <div class="table-wrap"><table><thead><tr><th>상품명</th><th>가격</th><th>재고</th><th>상태</th><th>관리</th></tr></thead><tbody id="productsBody"><tr><td colspan="5">불러오는 중...</td></tr></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <h2>⑥ 내 판매 기록</h2>
+      <div class="table-wrap"><table><thead><tr><th>날짜</th><th>상품</th><th>수량</th><th>단가</th><th>매출</th></tr></thead><tbody id="salesBody"><tr><td colspan="5">불러오는 중...</td></tr></tbody></table></div>
+    </section>
+    <div id="appMsg" class="msg hidden"></div>
+  </main>
+  <footer>SmartBiz AI 2.0 · 초기 개발용 MVP</footer>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  let client = null;
+  let currentUser = null;
+  let products = [];
+  let sales = [];
+
+  const money = (n) => new Intl.NumberFormat("ko-KR").format(Number(n || 0)) + "원";
+  const today = new Date();
+  $("saleDate").value = today.getFullYear() + "-" + String(today.getMonth()+1).padStart(2,"0") + "-" + String(today.getDate()).padStart(2,"0");
+
+  function showMessage(id, message, type="") {
+    const el = $(id);
+    el.textContent = message;
+    el.className = "msg" + (type ? " " + type : "");
+    el.classList.remove("hidden");
+  }
+  function hideMessage(id) { $(id).classList.add("hidden"); }
+  function setBusy(buttonId, busy, label) {
+    const b = $(buttonId);
+    b.disabled = busy;
+    if (label) b.textContent = busy ? "처리 중..." : label;
+  }
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+
+  function saveConfig(url, key) {
+    localStorage.setItem("smartbiz_supabase_url", url);
+    localStorage.setItem("smartbiz_supabase_publishable_key", key);
+  }
+  function loadConfig() {
+    $("projectUrl").value = localStorage.getItem("smartbiz_supabase_url") || "";
+    $("publishableKey").value = localStorage.getItem("smartbiz_supabase_publishable_key") || "";
+  }
+
+  async function connect() {
+    const url = $("projectUrl").value.trim();
+    const key = $("publishableKey").value.trim();
+    if (!window.supabase || !url.startsWith("https://") || !key) {
+      showMessage("setupMsg", "Supabase 라이브러리 또는 Project URL / Publishable key를 확인해 주세요.", "error");
+      return;
+    }
+    try {
+      client = window.supabase.createClient(url, key);
+      const { data, error } = await client.auth.getSession();
+      if (error) throw error;
+      saveConfig(url, key);
+      $("authCard").classList.remove("hidden");
+      $("setupMsg").textContent = "Supabase 연결이 완료되었습니다.";
+      $("setupMsg").className = "msg success";
+      if (data.session) await applySession(data.session);
+      client.auth.onAuthStateChange((event, session) => {
+        // Auth 콜백 내부에서 DB 요청을 바로 실행하지 않도록 이벤트 루프 다음 단계로 넘깁니다.
+        if (event === "SIGNED_OUT") setTimeout(() => applySession(null), 0);
+        else if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") {
+          if (session) setTimeout(() => applySession(session), 0);
+        }
+      });
+    } catch (err) {
+      showMessage("setupMsg", "연결 실패: " + err.message, "error");
+    }
+  }
+
+  async function applySession(session) {
+    currentUser = session?.user || null;
+    $("userBar").classList.toggle("hidden", !currentUser);
+    $("appArea").classList.toggle("hidden", !currentUser);
+    $("authCard").classList.toggle("hidden", !!currentUser);
+    $("userEmail").textContent = currentUser ? currentUser.email : "";
+    if (currentUser) {
+      await loadData();
+      hideMessage("authMsg");
+    } else {
+      products = []; sales = [];
+    }
+  }
+
+  async function signUp() {
+    const email = $("signupEmail").value.trim();
+    const password = $("signupPassword").value;
+    if (!email || password.length < 8) return showMessage("authMsg", "이메일을 입력하고 비밀번호는 8자 이상으로 설정해 주세요.", "error");
+    setBusy("signupBtn", true);
+    try {
+      const { data, error } = await client.auth.signUp({ email, password });
+      if (error) throw error;
+      if (data.session) {
+        await applySession(data.session);
+        showMessage("authMsg", "회원가입과 로그인이 완료되었습니다.", "success");
+      } else {
+        showMessage("authMsg", "가입 요청이 완료되었습니다. 이메일 인증 링크를 확인한 뒤 로그인해 주세요.", "success");
+      }
+    } catch (err) { showMessage("authMsg", "회원가입 실패: " + err.message, "error"); }
+    finally { setBusy("signupBtn", false, "회원가입"); }
+  }
+
+  async function signIn() {
+    const email = $("loginEmail").value.trim();
+    const password = $("loginPassword").value;
+    if (!email || !password) return showMessage("authMsg", "이메일과 비밀번호를 입력해 주세요.", "error");
+    setBusy("loginBtn", true);
+    try {
+      const { data, error } = await client.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      await applySession(data.session);
+      showMessage("authMsg", "로그인되었습니다.", "success");
+    } catch (err) { showMessage("authMsg", "로그인 실패: " + err.message, "error"); }
+    finally { setBusy("loginBtn", false, "로그인"); }
+  }
+
+  async function signOut() {
+    if (!client) return;
+    const { error } = await client.auth.signOut();
+    if (error) showMessage("appMsg", "로그아웃 실패: " + error.message, "error");
+  }
+
+  async function loadData() {
+    if (!currentUser) return;
+    const [p, s] = await Promise.all([
+      client.from("products").select("*").order("created_at", {ascending:false}),
+      client.from("sales").select("*").order("sold_at", {ascending:false}).order("created_at", {ascending:false})
+    ]);
+    if (p.error || s.error) {
+      showMessage("appMsg", "데이터를 불러오지 못했습니다. SQL 설정과 RLS 정책을 확인해 주세요.\n" + (p.error?.message || s.error?.message), "error");
+      return;
+    }
+    products = p.data || [];
+    sales = s.data || [];
+    render();
+  }
+
+  function render() {
+    const revenue = sales.reduce((sum, s) => sum + Number(s.total_amount), 0);
+    const quantity = sales.reduce((sum, s) => sum + Number(s.quantity), 0);
+    $("totalRevenue").textContent = money(revenue);
+    $("totalQuantity").textContent = quantity + "개";
+    $("productCount").textContent = products.length + "개";
+    $("lowStockCount").textContent = products.filter(p => Number(p.stock) <= Number(p.low_stock_threshold)).length + "개";
+
+    $("saleProduct").innerHTML = products.length
+      ? '<option value="">상품 선택</option>' + products.map(p => `<option value="${p.id}">${escapeHtml(p.name)} (재고 ${p.stock}개)</option>`).join("")
+      : '<option value="">상품을 먼저 등록하세요</option>';
+
+    $("productsBody").innerHTML = products.length ? products.map(p => `
+      <tr>
+        <td>${escapeHtml(p.name)}</td><td>${money(p.price)}</td><td>${p.stock}개</td>
+        <td>${Number(p.stock) <= Number(p.low_stock_threshold) ? '<span class="pill">재고 부족</span>' : '정상'}</td>
+        <td><button class="secondary" data-edit="${p.id}" type="button">수정</button> <button class="danger" data-delete="${p.id}" type="button">삭제</button></td>
+      </tr>`).join("") : '<tr><td colspan="5">등록된 상품이 없습니다.</td></tr>';
+
+    $("salesBody").innerHTML = sales.length ? sales.map(s => `
+      <tr><td>${escapeHtml(s.sold_at)}</td><td>${escapeHtml(s.product_name)}</td><td>${s.quantity}개</td><td>${money(s.unit_price)}</td><td>${money(s.total_amount)}</td></tr>`).join("") : '<tr><td colspan="5">판매 기록이 없습니다.</td></tr>';
+  }
+
+  async function addProduct() {
+    const name = $("productName").value.trim();
+    const price = Number($("productPrice").value);
+    const stock = Number($("productStock").value);
+    const threshold = Number($("productThreshold").value);
+    if (!name || !Number.isSafeInteger(price) || price < 0 || !Number.isSafeInteger(stock) || stock < 0 || !Number.isSafeInteger(threshold) || threshold < 0) {
+      return showMessage("productMsg", "상품명과 0 이상의 정수 가격·재고·기준값을 입력해 주세요.", "error");
+    }
+    setBusy("addProductBtn", true);
+    const { error } = await client.from("products").insert({ name, price, stock, low_stock_threshold: threshold });
+    setBusy("addProductBtn", false, "상품 저장");
+    if (error) return showMessage("productMsg", "저장 실패: " + error.message, "error");
+    $("productName").value = ""; $("productPrice").value = ""; $("productStock").value = "";
+    showMessage("productMsg", "상품이 데이터베이스에 저장되었습니다.", "success");
+    await loadData();
+  }
+
+  async function addSale() {
+    const productId = $("saleProduct").value;
+    const quantity = Number($("saleQuantity").value);
+    const soldAt = $("saleDate").value;
+    if (!productId || !Number.isSafeInteger(quantity) || quantity < 1 || !soldAt) {
+      return showMessage("saleMsg", "상품, 1개 이상의 판매 수량, 날짜를 확인해 주세요.", "error");
+    }
+    setBusy("addSaleBtn", true);
+    const { error } = await client.from("sales").insert({ product_id: productId, quantity, sold_at: soldAt });
+    setBusy("addSaleBtn", false, "판매 기록 저장");
+    if (error) return showMessage("saleMsg", "판매 등록 실패: " + error.message, "error");
+    $("saleQuantity").value = "1";
+    showMessage("saleMsg", "판매 기록 저장 및 재고 차감이 완료되었습니다.", "success");
+    await loadData();
+  }
+
+  async function editProduct(id) {
+    const p = products.find(item => item.id === id);
+    if (!p) return;
+    const name = prompt("상품명", p.name);
+    if (name === null) return;
+    const priceText = prompt("판매 가격(원)", p.price);
+    if (priceText === null) return;
+    const stockText = prompt("현재 재고", p.stock);
+    if (stockText === null) return;
+    const thresholdText = prompt("재고 부족 기준", p.low_stock_threshold);
+    if (thresholdText === null) return;
+    const price = Number(priceText), stock = Number(stockText), threshold = Number(thresholdText);
+    if (!name.trim() || ![price,stock,threshold].every(Number.isSafeInteger) || price < 0 || stock < 0 || threshold < 0) {
+      return showMessage("appMsg", "입력값을 확인해 주세요. 숫자는 0 이상의 정수여야 합니다.", "error");
+    }
+    const { error } = await client.from("products").update({name:name.trim(),price,stock,low_stock_threshold:threshold}).eq("id",id);
+    if (error) return showMessage("appMsg", "수정 실패: " + error.message, "error");
+    showMessage("appMsg", "상품 정보가 수정되었습니다.", "success");
+    await loadData();
+  }
+
+  async function deleteProduct(id) {
+    const p = products.find(item => item.id === id);
+    if (!p || !confirm(`'${p.name}' 상품을 삭제할까요? 판매 기록이 연결되어 있으면 삭제되지 않습니다.`)) return;
+    const { error } = await client.from("products").delete().eq("id",id);
+    if (error) return showMessage("appMsg", "삭제 실패: " + error.message, "error");
+    showMessage("appMsg", "상품이 삭제되었습니다.", "success");
+    await loadData();
+  }
+
+  $("connectBtn").addEventListener("click", connect);
+  $("signupBtn").addEventListener("click", signUp);
+  $("loginBtn").addEventListener("click", signIn);
+  $("logoutBtn").addEventListener("click", signOut);
+  $("addProductBtn").addEventListener("click", addProduct);
+  $("addSaleBtn").addEventListener("click", addSale);
+  $("productsBody").addEventListener("click", (event) => {
+    const editId = event.target.dataset.edit;
+    const deleteId = event.target.dataset.delete;
+    if (editId) editProduct(editId);
+    if (deleteId) deleteProduct(deleteId);
+  });
+  loadConfig();
+})();
+</script>
+</body>
+</html>
